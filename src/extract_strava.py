@@ -126,21 +126,21 @@ def main():
     access_token = get_access_token()
     print("Access token pobrany poprawnie.")
 
-    # raw_activities = get_activities(access_token)
-    # print(f"Liczba aktywności: {len(raw_activities)}")
-    #
-    # print(raw_activities[0].keys())
-    # df = anonymize_and_transform(raw_activities)
-    #
-    # output_path = Path("data/processed/strava_activities.parquet")
-    # output_path.parent.mkdir(parents=True, exist_ok=True)
-    # df.to_parquet(output_path, index=False)
-    #
-    # print(f"Zapisano zanonimizowane dane do: {output_path}")
-    # print("\nTypy kolumn:")
-    # print(df.dtypes)
-    # print("\nPrzykładowe wiersze:")
-    # print(df.head(3))
+    raw_activities = get_activities(access_token)
+    print(f"Liczba aktywności: {len(raw_activities)}")
+
+    print(raw_activities[0].keys())
+    df = anonymize_and_transform(raw_activities)
+
+    output_path = Path("data/processed/strava_activities.parquet")
+    output_path.parent.mkdir(parents=True, exist_ok=True)
+    df.to_parquet(output_path, index=False)
+
+    print(f"Zapisano zanonimizowane dane do: {output_path}")
+    print("\nTypy kolumn:")
+    print(df.dtypes)
+    print("\nPrzykładowe wiersze:")
+    print(df.head(3))
 
     df_gear = fetch_gear(access_token)
     gear_output_path = Path("data/processed/strava_gear.parquet")
