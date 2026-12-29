@@ -1,4 +1,4 @@
-variable "location" {
+variable "location_azure" {
   description = "Region w Azure, w którym powstaną zasoby"
   type        = string
   default     = "denmarkeast"

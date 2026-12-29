@@ -1,6 +1,6 @@
 resource "azurerm_resource_group" "rg_sports" {
   name     = "rg-sports-data-${var.environment}"
-  location = var.location
+  location = var.location_azure
 }
 
 resource "azurerm_storage_account" "datalake" {
