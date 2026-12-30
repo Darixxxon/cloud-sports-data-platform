@@ -34,3 +34,7 @@ if __name__ == "__main__":
         local_path="databricks/02_silver_to_gold.py",
         remote_path=f"{databricks_path}/02_silver_to_gold",
     )
+    upload_notebook(
+        local_path=str("databricks/03_gold_training_features.py"),
+        remote_path=f"{databricks_path}/03_gold_training_features",
+    )

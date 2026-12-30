@@ -31,6 +31,15 @@ def deploy_job(databricks_user_path: str) -> int:
                 source=jobs.Source.WORKSPACE,
             ),
         ),
+        jobs.Task(
+            task_key="gold_training_features",
+            description="Feature Engineering: ATL, CTL, TSB, ACWR i gotowość treningowa",
+            depends_on=[jobs.TaskDependency(task_key="silver_to_gold")],
+            notebook_task=jobs.NotebookTask(
+                notebook_path=f"{databricks_user_path}/03_gold_training_features",
+                source=jobs.Source.WORKSPACE,
+            ),
+        ),
     ]
 
     existing_jobs = list(w.jobs.list(name=JOB_NAME))
