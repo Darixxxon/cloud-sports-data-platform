@@ -53,7 +53,7 @@ def deploy_job(databricks_user_path: str) -> int:
             name=JOB_NAME,
             tasks=tasks,
         )
-        print(f"Utworzono Job: {JOB_NAME} (ID: {created_job.job_id})")
+        print(f"Utworzono Job: {JOB_NAME}")
         return created_job.job_id
 
 
