@@ -37,7 +37,7 @@ def deploy_job(databricks_user_path: str) -> int:
 
     if existing_jobs:
         job_id = existing_jobs[0].job_id
-        print(f"Znaleziono istniejący Job (ID: {job_id}). Aktualizuję...")
+        print(f"Znaleziono istniejący Job. Aktualizuję...")
         w.jobs.reset(
             job_id=job_id,
             new_settings=jobs.JobSettings(
@@ -45,7 +45,7 @@ def deploy_job(databricks_user_path: str) -> int:
                 tasks=tasks,
             ),
         )
-        print(f"Zaktualizowano Job: {JOB_NAME} (ID: {job_id})")
+        print(f"Zaktualizowano Job: {JOB_NAME}")
         return job_id
     else:
         print(f"Tworzę nowy Job: {JOB_NAME}...")
@@ -53,7 +53,7 @@ def deploy_job(databricks_user_path: str) -> int:
             name=JOB_NAME,
             tasks=tasks,
         )
-        print(f"Utworzono Job: {JOB_NAME} (ID: {created_job.job_id})")
+        print(f"Utworzono Job: {JOB_NAME}")
         return created_job.job_id
 
 
@@ -62,4 +62,4 @@ if __name__ == "__main__":
     job_id = deploy_job(databricks_user_path=user_path)
 
     set_key(str(ENV_PATH), "DATABRICKS_JOB_ID", str(job_id))
-    print(f"Zaktualizowano DATABRICKS_JOB_ID={job_id} w pliku .env")
+    print(f"Zaktualizowano DATABRICKS_JOB_ID w pliku .env")
