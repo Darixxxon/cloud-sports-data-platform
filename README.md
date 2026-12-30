@@ -1,10 +1,12 @@
 # Cloud Sports Data Platform (Strava ETL/ELT Pipeline)
 
-Zautomatyzowany, chmurowy pipeline **Data Engineering** przetwarzający dane treningowe ze **Strava API** zgodnie z architekturą **Medallion (Bronze → Silver → Gold)** przy użyciu **Azure Data Lake Gen2**, **Databricks (PySpark + Delta Lake + Unity Catalog)**, **Terraforma** oraz **GitHub Actions**.
+An automated, cloud-based **Data Engineering** pipeline that extracts, transforms, and analyzes workout data from the **Strava API** following the **Medallion Architecture (Bronze → Silver → Gold)** using **Azure Data Lake Gen2**, **Databricks (PySpark + Delta Lake + Unity Catalog)**, **Terraform**, and **GitHub Actions**.
+
+Designed as a scalable foundation evolving into a **Personal AI Coach & Performance Prediction** system combining training load analytics (CTL/ATL/TSB), ML-based race predictions, and LLM-powered coaching recommendations.
 
 ---
 
-## Architektura projektu
+## Architecture
 
 ```mermaid
 flowchart LR
@@ -19,48 +21,54 @@ flowchart LR
         T[Terraform<br/>Azure ADLS Gen2]
         GH[GitHub Actions<br/>Scheduled & Push CI/CD]
     end
+
+    subgraph Roadmap: AI Coach & ML
+        F -.-> H[Feature Engineering<br/>CTL / ATL / TSB / ACWR]
+        H -.-> I[ML Predictions<br/>Race Times & Fatigue]
+        I -.-> J[LLM Coaching Agent<br/>goals.yaml + Weekly Plan]
+    end
 ```
 
-### Decyzje architektoniczne
-* **Połączenie Azure ADLS Gen2 + Databricks Free Edition:** W ramach subskrypcji *Azure for Students* polityki regionalne blokowały utworzenie płatnego workspace'u Azure Databricks. Zamiast rezygnować z chmurowego Data Lake'a, warstwa składowania (**ADLS Gen2**) została wdrożona w **Terraformie** na Azure, a przetwarzanie (**PySpark + Delta Lake + Unity Catalog**) zrealizowano w **Databricks Free Edition**. Oba środowiska spina automatyczny skrypt synchronizacji wykorzystujący `azure-storage-file-datalake` i `databricks-sdk`.
-* **Pobieranie wycofanego sprzętu (`retired` gear):** Endpoint Stravy `GET /api/v3/athlete` zwraca wyłącznie aktywny sprzęt. Skrypt ekstrakcji identyfikuje brakujące `gear_id` bezpośrednio w pobranych aktywnościach i dociąga je pojedynczo z endpointu `GET /api/v3/gear/{id}`, dzięki czemu historia zużycia butów/rowerów w warstwie Gold jest kompletna.
-* **Notebooki jako kod (`.py`):** Transformacje PySpark są utrzymywane lokalnie w repozytorium w formacie Databricks Source (`.py`) i wdrażane automatycznie przez SDK (`deploy_notebooks.py`), co zapewnia pełną kontrolę wersji w Gicie.
-* **Idempotentne zarządzanie Jobem:** Skrypt `deploy_job.py` działa w modelu *create or update* po nazwie joba (`sports_data_pipeline`), a `run_job.py` wyszukuje ID dynamicznie, bez zależności od lokalnego pliku `.env`.
+### Architectural Decisions
+* **Azure ADLS Gen2 + Databricks Free Edition:** Within an *Azure for Students* subscription, regional policies blocked provisioning a managed Azure Databricks workspace. To keep a real cloud Data Lake without losing Lakehouse capabilities, storage (**ADLS Gen2**) is provisioned via **Terraform** on Azure, while compute and governance (**PySpark + Delta Lake + Unity Catalog**) run on **Databricks Free Edition**. Both environments are bridged by an automated synchronization script using `azure-storage-file-datalake` and `databricks-sdk`.
+* **Retrieving Retired Gear:** Strava's `GET /api/v3/athlete` endpoint only returns active gear. The extraction script detects missing `gear_id` values referenced in activity history and fetches them individually from `GET /api/v3/gear/{id}`, ensuring accurate lifetime mileage for retired shoes and bikes in the Gold layer.
+* **Notebooks as Code (`.py`):** PySpark transformations are maintained locally in version control using Databricks Source format (`.py`) and deployed programmatically via SDK (`deploy_notebooks.py`).
+* **Idempotent Job Orchestration:** `deploy_job.py` implements a *create or update* pattern by job name (`sports_data_pipeline`), while `run_job.py` resolves the Job ID dynamically without relying on static IDs in `.env`.
 
 ---
 
-## Stos technologiczny
+## Tech Stack
 
-* **Język i przetwarzanie:** Python 3.12, Pandas, PySpark, Delta Lake
-* **Chmura i składowanie:** Azure Data Lake Storage Gen2 (ADLS Gen2), Databricks Unity Catalog
+* **Language & Processing:** Python 3.12, Pandas, PySpark, Delta Lake
+* **Cloud & Storage:** Azure Data Lake Storage Gen2 (ADLS Gen2), Databricks Unity Catalog
 * **Infrastructure as Code (IaC):** Terraform
-* **Orkiestracja i CI/CD:** Databricks Jobs (Serverless), Databricks SDK, GitHub Actions
-* **Wizualizacja:** Databricks AI/BI Dashboards
+* **Orchestration & CI/CD:** Databricks Jobs (Serverless), Databricks SDK, GitHub Actions
+* **Visualization:** Databricks AI/BI Dashboards
 
 ---
 
-## Struktura repozytorium
+## Repository Structure
 
 ```text
 cloud-sports-data-platform/
 ├── .github/
 │   └── workflows/
-│       └── pipeline.yml          # Automatyczny workflow CI/CD (GitHub Actions)
+│       └── pipeline.yml            # Automated CI/CD workflow (GitHub Actions)
 ├── databricks/
-│   ├── 01_bronze_to_silver.py    # Czyszczenie, deduplikacja, jednostki analityczne (Delta)
-│   └── 02_silver_to_gold.py      # JOIN ze sprzętem i miesięczne agregacje (Delta)
+│   ├── 01_bronze_to_silver.py      # Cleaning, deduplication, analytical metrics (Delta)
+│   └── 02_silver_to_gold.py        # Gear enrichment JOIN & monthly aggregations (Delta)
 ├── docs/
-│   ├── dashboard_overview.png    # Zrzuty ekranu dashboardu
+│   ├── dashboard_overview.png      # Dashboard screenshots
 │   └── dashboard_gear.png
-├── infrastructure/               # Pliki Terraform (provisioning Azure ADLS Gen2)
+├── infrastructure/                 # Terraform configuration (Azure ADLS Gen2)
 ├── src/
-│   ├── extract_strava.py         # Ekstrakcja aktywności i sprzętu (w tym retired) ze Stravy
-│   ├── upload_data.py            # Upload plików Parquet do Azure ADLS Gen2 (bronze)
-│   ├── sync_azure_to_databricks.py # Synchronizacja Azure -> Unity Catalog Volume (w RAM)
-│   ├── deploy_notebooks.py       # Eksport/aktualizacja notebooków .py na Databricks
-│   ├── deploy_job.py             # Tworzenie/aktualizacja Databricks Joba z kodu
-│   ├── run_job.py                # Uruchomienie Joba i oczekiwanie na status
-│   └── run_pipeline.py           # Główny runner spinający wszystkie 6 kroków E2E
+│   ├── extract_strava.py           # Strava API extraction (activities + active & retired gear)
+│   ├── upload_data.py              # Upload Parquet files to Azure ADLS Gen2 (bronze)
+│   ├── sync_azure_to_databricks.py # In-memory sync Azure -> Unity Catalog Volume
+│   ├── deploy_notebooks.py         # Deploy/update .py notebooks in Databricks
+│   ├── deploy_job.py               # Create/update Databricks Job via SDK
+│   ├── run_job.py                  # Trigger Job and wait for completion
+│   └── run_pipeline.py             # End-to-end runner executing all 6 steps
 ├── .env.example
 ├── requirements.txt
 └── README.md
@@ -68,35 +76,35 @@ cloud-sports-data-platform/
 
 ---
 
-## Warstwy danych (Medallion Architecture)
+## Data Layers (Medallion Architecture)
 
-* **Bronze (`raw_strava` / ADLS Gen2):** Zanonimizowane, surowe dane treningowe i sprzętowe zapisane w formacie Parquet (usunięto wrażliwe pola, m.in. ślady GPS).
-* **Silver (`silver_activities`, `silver_gear`):** Tabele Delta Lake po deduplikacji (`activity_id`, `gear_id`), standaryzacji typów oraz wyliczeniu metryk (`distance_km`, `moving_time_min`, `avg_speed_kmh`, `pace_min_per_km`).
-* **Gold (`gold_activities_enriched`, `gold_monthly_summary`):** Gotowe do analizy modele analityczne — tabela faktów wzbogacona o wymiary sprzętu (nazwa, typ, flaga `is_gear_retired`, łączny przebieg) oraz miesięczne agregacje w podziale na dyscyplinę sportową.
+* **Bronze (`raw_strava` / ADLS Gen2):** Anonymized raw activity and gear datasets stored as Parquet files (sensitive fields such as GPS routes are stripped during extraction).
+* **Silver (`silver_activities`, `silver_gear`):** Deduplicated Delta Lake tables (`activity_id`, `gear_id`) with standardized types and derived metrics (`distance_km`, `moving_time_min`, `avg_speed_kmh`, `pace_min_per_km`).
+* **Gold (`gold_activities_enriched`, `gold_monthly_summary`):** Analytics-ready tables — a fact table enriched with gear dimensions (name, type, `is_gear_retired`, lifetime distance) and monthly aggregations grouped by sport type.
 
 ---
 
 ## Dashboard (Databricks AI/BI)
 
-Przykładowa wizualizacja danych z warstwy Gold (ponad **9 400 km**, **819 h** i **965 treningów**):
+Interactive analytics built directly on top of the Gold layer (**9,400+ km**, **819 h**, and **965 workouts**):
 
 ![Dashboard Overview](docs/dashboard_overview.png)
 ![Dashboard Gear & Pace](docs/dashboard_gear.png)
 
 ---
 
-## Uruchomienie lokalne
+## Local Setup
 
-1. **Sklonuj repozytorium i aktywuj środowisko wirtualne:**
+1. **Clone the repository and activate a virtual environment:**
    ```bash
-   git clone [https://github.com/darixxxon/cloud-sports-data-platform.git](https://github.com/darixxxon/cloud-sports-data-platform.git)
+   git clone [https://github.com/](https://github.com/)darixxxon/cloud-sports-data-platform.git
    cd cloud-sports-data-platform
    python -m venv venv
    source venv/bin/activate   # Windows: .\venv\Scripts\activate
    pip install -r requirements.txt
    ```
 
-2. **Skonfiguruj zmienne środowiskowe w pliku `.env`:**
+2. **Configure environment variables in `.env`:**
    ```env
    STRAVA_CLIENT_ID="your_client_id"
    STRAVA_CLIENT_SECRET="your_client_secret"
@@ -109,16 +117,16 @@ Przykładowa wizualizacja danych z warstwy Gold (ponad **9 400 km**, **819 h** i
    DATABRICKS_USER_PATH="/Users/your_email@example.com"
    ```
 
-3. **Uruchom pełny pipeline end-to-end:**
+3. **Run the full end-to-end pipeline:**
    ```bash
    python src/run_pipeline.py
    ```
 
 ---
 
-## Automatyzacja (GitHub Actions)
+## Automation (GitHub Actions)
 
-Workflow `.github/workflows/pipeline.yml` uruchamia się automatycznie wg harmonogramu (`cron`), przy zmianach w `src/` lub `databricks/` na gałęzi `main` oraz ręcznie (`workflow_dispatch`). Wymagane **GitHub Repository Secrets**:
+The `.github/workflows/pipeline.yml` workflow runs automatically on a schedule (`cron`), on pushes to `main` touching `src/` or `databricks/`, and manually via `workflow_dispatch`. Required **GitHub Repository Secrets**:
 
 * `STRAVA_CLIENT_ID`
 * `STRAVA_CLIENT_SECRET`
@@ -130,7 +138,13 @@ Workflow `.github/workflows/pipeline.yml` uruchamia się automatycznie wg harmon
 
 ---
 
-## Możliwe kierunki rozwoju
-* Przejście z `overwrite` na inkrementalny **`Delta MERGE` (UPSERT)** w warstwie Silver.
-* Dodanie automatycznych testów jakości danych (**Data Quality checks**) przed zapisem do Gold.
-* Eksport warstwy Gold do interaktywnej aplikacji **Streamlit**.
+## Roadmap
+
+### Data Engineering Enhancements
+* Migrate Silver layer writes from `overwrite` to incremental **`Delta MERGE` (UPSERT)**.
+* Add automated **Data Quality checks** prior to promoting data to Silver and Gold tables.
+
+### Personal AI Coach & Performance Prediction
+* **Training Load Feature Engineering (`gold_training_features`):** Compute **ATL** (7-day Fatigue), **CTL** (42-day Fitness), **TSB** (Form), **ACWR** (injury risk ratio), and week-over-week volume trends in PySpark.
+* **Performance & Fatigue Prediction (`gold_predictions`):** Race time forecasting (5k / 10k / Half Marathon / Marathon) starting with Riegel's formula and evolving into ML regression models (`scikit-learn` / `LightGBM`) trained on recent fitness and pace history.
+* **Goal-Aware LLM Coaching Agent:** Combine personal goals and schedule constraints (`goals.yaml`) with the latest 14–28 days of Databricks metrics to generate personalized weekly training plans and fatigue alerts delivered via Telegram/Discord/email or a **Streamlit** app.
