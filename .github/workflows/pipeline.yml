@@ -31,9 +31,13 @@ jobs:
 
       - name: Uruchomienie pełnego pipeline'u
         env:
+          STRAVA_CLIENT_ID: ${{ secrets.STRAVA_CLIENT_ID }}
+          STRAVA_CLIENT_SECRET: ${{ secrets.STRAVA_CLIENT_SECRET }}
+          STRAVA_REFRESH_TOKEN: ${{ secrets.STRAVA_REFRESH_TOKEN }}
           AZURE_STORAGE_CONNECTION_STRING: ${{ secrets.AZURE_STORAGE_CONNECTION_STRING }}
-          DATABRICKS_HOST: ${{ secrets.DATABRICKS_HOST }}
           DATABRICKS_TOKEN: ${{ secrets.DATABRICKS_TOKEN }}
+          DATABRICKS_HOST: ${{ secrets.DATABRICKS_HOST }}
+          DATABRICKS_PATH_NOTEBOOKS: ${{ secrets.DATABRICKS_PATH_NOTEBOOKS }}
           DATABRICKS_USER_PATH: ${{ secrets.DATABRICKS_USER_PATH }}
         run: |
           python src/run_pipeline.py

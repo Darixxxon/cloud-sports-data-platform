@@ -123,6 +123,8 @@ def anonymize_and_transform(raw_activities: list[dict]) -> pd.DataFrame:
 
 
 def main():
+    Path("data/processed").mkdir(parents=True, exist_ok=True)
+
     access_token = get_access_token()
     print("Access token pobrany poprawnie.")
 
