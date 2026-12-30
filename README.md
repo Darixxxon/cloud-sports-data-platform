@@ -141,7 +141,6 @@ The `.github/workflows/pipeline.yml` workflow runs automatically on a schedule (
 ## Roadmap
 
 ### Data Engineering Enhancements
-* Migrate Silver layer writes from `overwrite` to incremental **`Delta MERGE` (UPSERT)**.
 * Add automated **Data Quality checks** prior to promoting data to Silver and Gold tables.
 
 ### Personal AI Coach & Performance Prediction
