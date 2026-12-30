@@ -5,6 +5,7 @@
 
 # COMMAND ----------
 
+from delta.tables import DeltaTable
 from pyspark.sql import functions as F
 
 activities_path = "/Volumes/workspace/sports_data/raw_strava/strava_activities.parquet"
@@ -59,20 +60,28 @@ df_gear_silver = (
 
 # COMMAND ----------
 
-(
-    df_activities_silver.write
-    .format("delta")
-    .mode("overwrite")
-    .option("overwriteSchema", "true")
-    .saveAsTable("workspace.sports_data.silver_activities")
-)
+def upsert_to_delta(df, table_name: str, key_col: str) -> None:
+    if spark.catalog.tableExists(table_name):
+        delta_table = DeltaTable.forName(spark, table_name)
+        (
+            delta_table.alias("target")
+            .merge(
+                df.alias("source"),
+                f"target.{key_col} = source.{key_col}",
+            )
+            .whenMatchedUpdateAll()
+            .whenNotMatchedInsertAll()
+            .execute()
+        )
+        print(f"Wykonano MERGE (UPSERT) do tabeli: {table_name}")
+    else:
+        (
+            df.write
+            .format("delta")
+            .mode("overwrite")
+            .saveAsTable(table_name)
+        )
+        print(f"Utworzono nową tabelę Delta: {table_name}")
 
-(
-    df_gear_silver.write
-    .format("delta")
-    .mode("overwrite")
-    .option("overwriteSchema", "true")
-    .saveAsTable("workspace.sports_data.silver_gear")
-)
-
-print("Zapisano tabele Delta: silver_activities i silver_gear")
+upsert_to_delta(df_activities_silver, "workspace.sports_data.silver_activities", "activity_id")
+upsert_to_delta(df_gear_silver, "workspace.sports_data.silver_gear", "gear_id")
