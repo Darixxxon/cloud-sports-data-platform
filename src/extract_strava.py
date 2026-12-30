@@ -54,21 +54,24 @@ def get_activities(access_token: str) -> list:
     return all_activities
 
 
-def fetch_gear(access_token: str) -> pd.DataFrame:
-    """Pobiera listę sprzętu (rowery i buty) z profilu zawodnika."""
-    url = "https://www.strava.com/api/v3/athlete"
+def fetch_gear(access_token: str, activity_gear_ids: set[str] | None = None) -> pd.DataFrame:
+    """Pobiera listę sprzętu (rowery i buty) z profilu zawodnika oraz brakujący (np. retired) z aktywności."""
     headers = {"Authorization": f"Bearer {access_token}"}
 
-    response = requests.get(url, headers=headers)
+    # 1. Pobierz aktywny sprzęt z /athlete
+    response = requests.get("https://www.strava.com/api/v3/athlete", headers=headers)
     response.raise_for_status()
     athlete_data = response.json()
 
     gear_list = []
+    seen_ids = set()
 
     for bike in athlete_data.get("bikes", []):
+        gear_id = bike.get("id")
+        seen_ids.add(gear_id)
         gear_list.append(
             {
-                "gear_id": bike.get("id"),
+                "gear_id": gear_id,
                 "gear_type": "bike",
                 "name": bike.get("name"),
                 "distance_m": bike.get("distance"),
@@ -78,9 +81,11 @@ def fetch_gear(access_token: str) -> pd.DataFrame:
         )
 
     for shoe in athlete_data.get("shoes", []):
+        gear_id = shoe.get("id")
+        seen_ids.add(gear_id)
         gear_list.append(
             {
-                "gear_id": shoe.get("id"),
+                "gear_id": gear_id,
                 "gear_type": "shoe",
                 "name": shoe.get("name"),
                 "distance_m": shoe.get("distance"),
@@ -88,6 +93,33 @@ def fetch_gear(access_token: str) -> pd.DataFrame:
                 "is_retired": shoe.get("retired"),
             }
         )
+
+    # 2. Dociągnij brakujący sprzęt (najczęściej retired), którego ID było w aktywnościach
+    if activity_gear_ids:
+        missing_ids = {gid for gid in activity_gear_ids if gid and gid not in seen_ids}
+        print(f"Znaleziono {len(missing_ids)} brakujących (np. retired) sprzętów w aktywnościach. Dociągam...")
+
+        for gear_id in missing_ids:
+            gear_resp = requests.get(
+                f"https://www.strava.com/api/v3/gear/{gear_id}",
+                headers=headers,
+            )
+            if gear_resp.status_code == 200:
+                g = gear_resp.json()
+                # W Stravie ID butów zaczyna się od 'g', a rowerów od 'b'
+                gear_type = "shoe" if gear_id.startswith("g") else "bike"
+                gear_list.append(
+                    {
+                        "gear_id": g.get("id"),
+                        "gear_type": gear_type,
+                        "name": g.get("name"),
+                        "distance_m": g.get("distance"),
+                        "is_primary": g.get("primary"),
+                        "is_retired": g.get("retired"),
+                    }
+                )
+            else:
+                print(f"Nie udało się pobrać sprzętu {gear_id}: HTTP {gear_resp.status_code}")
 
     return pd.DataFrame(gear_list)
 
@@ -144,7 +176,8 @@ def main():
     print("\nPrzykładowe wiersze:")
     print(df.head(3))
 
-    df_gear = fetch_gear(access_token)
+    activity_gear_ids = set(df["gear_id"].dropna().unique()) if not df.empty else set()
+    df_gear = fetch_gear(access_token, activity_gear_ids=activity_gear_ids)
     gear_output_path = Path("data/processed/strava_gear.parquet")
     df_gear.to_parquet(gear_output_path, index=False)
 
